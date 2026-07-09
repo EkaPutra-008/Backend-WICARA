@@ -8,14 +8,14 @@ dotenv.config();
 
 // Firebase Configuration
 const firebaseConfig = {
-  apiKey: process.env.FIREBASE_API_KEY || "AIzaSyCXWGvpoFdIYK1TFWXyMf9UJDpAgPLHmLg",
-  authDomain: process.env.FIREBASE_AUTH_DOMAIN || "wicara-mvp.firebaseapp.com",
-  databaseURL: process.env.FIREBASE_DATABASE_URL || "https://wicara-mvp-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: process.env.FIREBASE_PROJECT_ID || "wicara-mvp",
-  storageBucket: process.env.FIREBASE_STORAGE_BUCKET || "wicara-mvp.firebasestorage.app",
-  messagingSenderId: process.env.FIREBASE_MESSAGING_SENDER_ID || "586201738273",
-  appId: process.env.FIREBASE_APP_ID || "1:586201738273:web:f03bdbea9c03be57230760",
-  measurementId: process.env.FIREBASE_MEASUREMENT_ID || "G-26C6GV70RK"
+  apiKey: process.env.FIREBASE_API_KEY,
+  authDomain: process.env.FIREBASE_AUTH_DOMAIN,
+  databaseURL: process.env.FIREBASE_DATABASE_URL,
+  projectId: process.env.FIREBASE_PROJECT_ID,
+  storageBucket: process.env.FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: process.env.FIREBASE_MESSAGING_SENDER_ID,
+  appId: process.env.FIREBASE_APP_ID,
+  measurementId: process.env.FIREBASE_MEASUREMENT_ID
 };
 
 // Initialize Firebase

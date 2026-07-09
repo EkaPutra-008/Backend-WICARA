@@ -662,6 +662,88 @@
             font-size: 12px;
             font-weight: 800;
         }
+        /* Attempts Table & Badges */
+        .attempts-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 14px;
+            font-size: 13px;
+        }
+        .attempts-table th, .attempts-table td {
+            padding: 12px 14px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+        }
+        .attempts-table th {
+            background-color: var(--panel-soft);
+            color: var(--muted);
+            font-weight: 700;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        .attempts-table tr:hover {
+            background-color: var(--primary-soft);
+        }
+        .badge-correct {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 999px;
+            background-color: var(--success-soft);
+            color: var(--success);
+            font-weight: 700;
+            font-size: 11px;
+        }
+        .badge-incorrect {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 999px;
+            background-color: var(--danger-soft);
+            color: var(--danger);
+            font-weight: 700;
+            font-size: 11px;
+        }
+        .badge-spok {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 6px;
+            background-color: #f1f5f9;
+            color: #475569;
+            font-weight: 600;
+            font-size: 10px;
+            margin-right: 4px;
+        }
+        .btn-action-card.btn-info {
+            color: #059669;
+        }
+        .btn-action-card.btn-info:hover {
+            border-color: #a7f3d0;
+            background: var(--success-soft);
+            color: var(--success);
+        }
+        .metric-badge {
+            display: inline-block;
+            padding: 3px 6px;
+            border-radius: 8px;
+            background-color: #f1f5f9;
+            color: #475569;
+            font-size: 10px;
+            font-weight: 700;
+            margin-right: 4px;
+        }
+        .metric-badge.green {
+            background-color: #ecfdf5;
+            color: #059669;
+        }
+        .metric-badge.amber {
+            background-color: #fffbeb;
+            color: #d97706;
+        }
+        .metric-badge.red {
+            background-color: #fef2f2;
+            color: #dc2626;
+        }
         @media (max-width: 900px) {
             .hero-panel,
             .dashboard-grid { grid-template-columns: 1fr; }
@@ -816,8 +898,35 @@
         </div>
     </div>
 
-    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
-    <script src="app.js"></script>
+    <!-- Attempts Detail Modal -->
+    <div class="modal" id="attempts-modal">
+        <div class="modal-content modal-wide" style="max-width: 760px; width: 100%;">
+            <button class="close-btn" id="btn-close-attempts-modal" onclick="closeAttemptsModal()" aria-label="Tutup">&times;</button>
+            <h3 class="modal-title" style="margin-bottom: 4px;">Riwayat Percobaan: <span id="attempts-modal-student-name"></span></h3>
+            <p class="section-copy" style="margin-top: 0; margin-bottom: 20px; font-size: 13px; color: var(--muted);">Daftar seluruh pengerjaan level dan analisis kesalahan kalimat formal siswa.</p>
+            <div id="attempts-modal-summary" style="display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap;"></div>
+            <div style="overflow-x: auto; max-height: 400px;">
+                <table class="attempts-table">
+                    <thead>
+                        <tr>
+                            <th>Percobaan</th>
+                            <th>Bilik / Level</th>
+                            <th>Status</th>
+                            <th>Bintang</th>
+                            <th>Skor</th>
+                            <th>WER</th>
+                            <th>Posisi Salah</th>
+                            <th>Waktu</th>
+                        </tr>
+                    </thead>
+                    <tbody id="attempts-table-body">
+                        <!-- Dynamic content loaded from app.js -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js?v=1.0.3"></script>
 </body>
 </html>

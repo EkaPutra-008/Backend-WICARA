@@ -1,16 +1,5 @@
-// 1. Konfigurasi Firebase (GANTI DENGAN KREDENSIAL ASLI)
-const firebaseConfig = {
-  apiKey: "AIzaSyCXWGvpoFdIYK1TFWXyMf9UJDpAgPLHmLg",
-  authDomain: "wicara-mvp.firebaseapp.com",
-  databaseURL: "https://wicara-mvp-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "wicara-mvp",
-  storageBucket: "wicara-mvp.firebasestorage.app",
-  messagingSenderId: "586201738273",
-  appId: "1:586201738273:web:f03bdbea9c03be57230760",
-  measurementId: "G-26C6GV70RK"
-};
-firebase.initializeApp(firebaseConfig);
-const db = firebase.database();
+// Cache for classroom data loaded from the secure server API
+let globalClassroomData = {};
 
 // 2. Fungsi Helper untuk Nama Posisi (SPOK)
 function namaRole(index) {
@@ -20,17 +9,23 @@ function namaRole(index) {
 
 // 3. Tarik Data Sekali (One-Time Read) untuk Dashboard & Management
 function fetchClassroomData() {
-    db.ref('/students').once('value').then((snapshot) => {
-        const data = snapshot.val() || {};
-        
-        document.getElementById('status').style.display = 'none';
-        document.getElementById('dashboard').style.display = 'grid';
-        
-        prosesDataDanRender(data);
-    }).catch((error) => {
-        console.error("Firebase Error:", error);
-        document.getElementById('status').innerText = "Gagal mengambil data.";
-    });
+    fetch('/api/teacher/students')
+        .then(response => {
+            if (!response.ok) throw new Error('Gagal mengambil data siswa');
+            return response.json();
+        })
+        .then(data => {
+            globalClassroomData = data;
+            
+            document.getElementById('status').style.display = 'none';
+            document.getElementById('dashboard').style.display = 'grid';
+            
+            prosesDataDanRender(data);
+        })
+        .catch(error => {
+            console.error("API Error:", error);
+            document.getElementById('status').innerText = "Gagal mengambil data.";
+        });
 }
 
 async function ensureTeacherSession() {
@@ -57,14 +52,14 @@ function prosesDataDanRender(studentsData) {
     let percobaanPertamaBenar = 0;
     let percobaanPertamaSalah = 0;
     let errorPerPosisi = [0, 0, 0, 0, 0]; // Index 0-4
-    
+
     let semuaSiswa = [];
 
     // Looping data JSON Firebase
     for (const [uid, studentInfo] of Object.entries(studentsData)) {
         const attempts = studentInfo.attempts;
-        const attemptsArr = attempts ? Object.values(attempts) : [];
-        
+        const attemptsArr = (attempts ? Object.values(attempts) : []).filter(a => a !== null && a !== undefined);
+
         if (attemptsArr.length > 0) {
             totalAttempts += attemptsArr.length;
             semuaSiswa.push({ uid, attempts: attemptsArr });
@@ -80,7 +75,7 @@ function prosesDataDanRender(studentsData) {
             attemptsArr.forEach(attempt => {
                 if (attempt.mismatched_positions && Array.isArray(attempt.mismatched_positions)) {
                     attempt.mismatched_positions.forEach(pos => {
-                        if(pos >= 0 && pos < 5) errorPerPosisi[pos]++;
+                        if (pos >= 0 && pos < 5) errorPerPosisi[pos]++;
                     });
                 }
             });
@@ -107,7 +102,7 @@ let pieChartInstance = null;
 function renderPieChart(benar, salah) {
     const ctx = document.getElementById('pieChart').getContext('2d');
     if (pieChartInstance) pieChartInstance.destroy();
-    
+
     // Fallback if N=0
     const isZero = (benar === 0 && salah === 0);
     const dataValues = isZero ? [1] : [benar, salah];
@@ -162,7 +157,7 @@ function renderBarChart(errorData) {
                 barThickness: 24
             }]
         },
-        options: { 
+        options: {
             responsive: true,
             maintainAspectRatio: false,
             plugins: {
@@ -182,20 +177,20 @@ function renderBarChart(errorData) {
                         }
                     }
                 },
-                y: { 
-                    beginAtZero: true, 
+                y: {
+                    beginAtZero: true,
                     grid: {
                         color: '#f1f5f9'
                     },
-                    ticks: { 
+                    ticks: {
                         stepSize: 1,
                         font: {
                             family: 'Inter',
                             size: 11
                         }
-                    } 
-                } 
-            } 
+                    }
+                }
+            }
         }
     });
 }
@@ -236,7 +231,7 @@ function renderStudentManagement(studentsData) {
         const studentName = profile.name || 'Nama belum diisi';
         const className = profile.class_name || 'Kelas belum diisi';
         const password = profile.password || 'Belum ada';
-        
+
         // Count progress completed
         const progress = info.progress || {};
         let completedCount = 0;
@@ -246,6 +241,8 @@ function renderStudentManagement(studentsData) {
 
         // We assume 21 total levels across all booths as kurikulum limit
         const totalLevels = 21;
+
+
 
         const item = document.createElement('div');
         item.className = 'student-item';
@@ -266,6 +263,14 @@ function renderStudentManagement(studentsData) {
             </div>
             <div class="student-divider"></div>
             <div class="student-actions">
+                <button class="btn-action-card btn-info" title="Detail Percobaan" onclick="showAttemptsModal('${escapeHtml(token)}')">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="16" x2="12" y2="12"></line>
+                        <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                    </svg>
+                    <span>Detail</span>
+                </button>
                 <button class="btn-action-card" title="Tampilkan QR Code" onclick="showQrModal('${escapeHtml(token)}')">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <rect x="3" y="3" width="6" height="6" rx="1"></rect>
@@ -325,23 +330,169 @@ const editStudentNoteInput = document.getElementById('edit-student-note');
 const editStudentFormError = document.getElementById('edit-student-form-error');
 
 function openEditStudentModal(token) {
-    db.ref(`/students/${token}/profile`).once('value').then((snapshot) => {
-        const profile = snapshot.val() || {};
-        editStudentTokenInput.value = token;
-        editStudentNameInput.value = profile.name || profile.nickname || '';
-        editStudentClassInput.value = profile.class_name || profile.className || '';
-        editStudentPasswordInput.value = profile.password || '';
-        editStudentNoteInput.value = profile.note || '';
-        editStudentFormError.style.display = 'none';
-        editStudentModal.style.display = 'flex';
-    }).catch(err => {
-        console.error("Error fetching student details for edit:", err);
-        alert("Gagal memuat data siswa.");
-    });
+    const studentInfo = globalClassroomData[token] || {};
+    const profile = studentInfo.profile || {};
+    
+    editStudentTokenInput.value = token;
+    editStudentNameInput.value = profile.name || profile.nickname || '';
+    editStudentClassInput.value = profile.class_name || profile.className || '';
+    editStudentPasswordInput.value = profile.password || '';
+    editStudentNoteInput.value = profile.note || '';
+    editStudentFormError.style.display = 'none';
+    editStudentModal.style.display = 'flex';
 }
 
 function closeEditStudentModal() {
     editStudentModal.style.display = 'none';
+}
+
+// Attempts Modal Controls
+const attemptsModal = document.getElementById('attempts-modal');
+const attemptsModalStudentName = document.getElementById('attempts-modal-student-name');
+const attemptsTableBody = document.getElementById('attempts-table-body');
+
+function showAttemptsModal(token) {
+    console.log('test');
+    const studentInfo = globalClassroomData[token] || {};
+    const profile = studentInfo.profile || {};
+    const studentName = profile.name || profile.nickname || token;
+    
+    attemptsModalStudentName.innerText = studentName;
+    attemptsTableBody.innerHTML = ''; // Clear
+
+    const attempts = studentInfo.attempts;
+    const attemptsArr = (attempts ? Object.values(attempts) : []).filter(a => a !== null && a !== undefined);
+
+    // Calculate summary for modal
+    let totalScore = 0;
+    let totalWer = 0;
+    let totalStars = 0;
+    const attemptsCount = attemptsArr.length;
+    let attemptsWithWerCount = 0;
+
+    attemptsArr.forEach(a => {
+        totalScore += a.score !== undefined ? a.score : (a.is_correct ? 100 : 0);
+        if (a.wer !== undefined && a.wer !== null) {
+            totalWer += a.wer;
+            attemptsWithWerCount++;
+        }
+        totalStars += a.stars !== undefined ? a.stars : (a.is_correct ? 3 : 0);
+    });
+
+    const avgScore = attemptsCount > 0 ? Math.round(totalScore / attemptsCount) : '-';
+    const avgWer = attemptsWithWerCount > 0 ? Math.round((totalWer / attemptsWithWerCount) * 100) + '%' : '-';
+    const avgStars = attemptsCount > 0 ? (totalStars / attemptsCount).toFixed(1) : '-';
+
+    // Color coding for score badges
+    let scoreClass = 'amber';
+    if (avgScore !== '-') {
+        if (avgScore >= 80) scoreClass = 'green';
+        else if (avgScore < 50) scoreClass = 'red';
+    }
+    let werClass = 'amber';
+    if (avgWer !== '-') {
+        const werNum = parseFloat(avgWer);
+        if (werNum <= 20) werClass = 'green';
+        else if (werNum > 50) werClass = 'red';
+    }
+
+    const summaryContainer = document.getElementById('attempts-modal-summary');
+    if (summaryContainer) {
+        summaryContainer.innerHTML = `
+            <span class="metric-badge ${scoreClass}" style="font-size: 13px; padding: 6px 12px; font-weight: 600;">Rata-rata Nilai: ${avgScore}</span>
+            <span class="metric-badge ${werClass}" style="font-size: 13px; padding: 6px 12px; font-weight: 600;">Rata-rata WER: ${avgWer}</span>
+            <span class="metric-badge green" style="background-color: #fffbeb; color: #d97706; border: 1px solid #fde68a; font-size: 13px; padding: 6px 12px; font-weight: 600;">Rata-rata Bintang: ⭐ ${avgStars}</span>
+        `;
+    }
+
+    if (attemptsArr.length === 0) {
+        attemptsTableBody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: var(--muted);">Belum ada data pengerjaan level.</td></tr>`;
+    } else {
+        // Sort attempts descending by timestamp
+        attemptsArr.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+
+        attemptsArr.forEach((attempt) => {
+            const tr = document.createElement('tr');
+            
+            // 1. Attempt Number
+            const attemptNum = attempt.attempt_number || '-';
+            
+            // 2. Bilik / Level Info
+            let levelInfo = '-';
+            if (attempt.bilik_id && attempt.level_id) {
+                const bilikStr = String(attempt.bilik_id);
+                const bilikFormatted = bilikStr.charAt(0).toUpperCase() + bilikStr.slice(1);
+                levelInfo = `Bilik ${bilikFormatted} / Lvl ${attempt.level_id}`;
+            } else if (attempt.level_id) {
+                levelInfo = `Lvl ${attempt.level_id}`;
+            }
+
+            // 3. Status/Hasil
+            const statusBadge = attempt.is_correct
+                ? `<span class="badge-correct">Benar</span>`
+                : `<span class="badge-incorrect">Salah</span>`;
+            
+            // 3.5 Stars
+            const starsCount = attempt.stars !== undefined ? attempt.stars : (attempt.is_correct ? 3 : 0);
+            let starsHTML = '';
+            for (let i = 0; i < 3; i++) {
+                if (i < starsCount) {
+                    starsHTML += '<span style="color: #f59e0b; font-size: 14px; margin-right: 1px;">★</span>';
+                } else {
+                    starsHTML += '<span style="color: #d1d5db; font-size: 14px; margin-right: 1px;">★</span>';
+                }
+            }
+
+            // 4. Skor
+            const score = attempt.score !== undefined ? Math.round(attempt.score) : (attempt.is_correct ? 100 : 0);
+            
+            // 5. WER
+            const werVal = (attempt.wer !== undefined && attempt.wer !== null)
+                ? `${Math.round(attempt.wer * 100)}%`
+                : '-';
+            
+            // 6. Mismatched Positions
+            let mismatchedStr = '-';
+            if (attempt.mismatched_positions && Array.isArray(attempt.mismatched_positions) && attempt.mismatched_positions.length > 0) {
+                const roles = ["S", "P", "O", "K1", "K2"];
+                mismatchedStr = attempt.mismatched_positions
+                    .map(pos => `<span class="badge-spok">${roles[pos] || pos}</span>`)
+                    .join(' ');
+            }
+
+            // 7. Time
+            let timeStr = '-';
+            if (attempt.timestamp) {
+                const d = new Date(attempt.timestamp);
+                if (!isNaN(d.getTime())) {
+                    timeStr = d.toLocaleString('id-ID', {
+                        day: 'numeric',
+                        month: 'short',
+                        hour: '2-digit',
+                        minute: '2-digit'
+                    });
+                }
+            }
+
+            tr.innerHTML = `
+                <td>${attemptNum}</td>
+                <td><strong>${levelInfo}</strong></td>
+                <td>${statusBadge}</td>
+                <td>${starsHTML}</td>
+                <td><strong>${score}</strong></td>
+                <td>${werVal}</td>
+                <td>${mismatchedStr}</td>
+                <td>${timeStr}</td>
+            `;
+            attemptsTableBody.appendChild(tr);
+        });
+    }
+
+    attemptsModal.style.display = 'flex';
+}
+
+function closeAttemptsModal() {
+    attemptsModal.style.display = 'none';
 }
 
 document.getElementById('btn-close-edit-student-modal').addEventListener('click', closeEditStudentModal);
@@ -361,16 +512,20 @@ editStudentForm.addEventListener('submit', (e) => {
         return;
     }
 
-    db.ref(`/students/${token}/profile`).update({
-        name: name,
-        class_name: className,
-        password: password,
-        note: note,
-        nickname: name
-    }).then(() => {
+    fetch(`/api/teacher/students/${token}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, className, note, password })
+    })
+    .then(response => {
+        if (!response.ok) throw new Error('Gagal menyimpan perubahan');
+        return response.json();
+    })
+    .then(() => {
         closeEditStudentModal();
-        location.reload();
-    }).catch(err => {
+        fetchClassroomData();
+    })
+    .catch(err => {
         console.error("Error updating student profile:", err);
         editStudentFormError.innerText = 'Gagal menyimpan perubahan.';
         editStudentFormError.style.display = 'block';
@@ -408,30 +563,17 @@ studentForm.addEventListener('submit', async (event) => {
     }
 
     try {
-        const avatarColors = ['#2563EB', '#0F766E', '#7C3AED', '#B45309', '#BE123C', '#4338CA', '#047857'];
-        const snapshot = await db.ref('/students').once('value');
-        const students = snapshot.val() || {};
-        const token = buildStudentToken(students);
-        const avatar = {
-            label: getStudentLabel(token, {}),
-            color: avatarColors[Math.floor(Math.random() * avatarColors.length)]
-        };
-
-        await db.ref(`/students/${token}`).set({
-            profile: {
-                name,
-                class_name: className,
-                note,
-                password,
-                created_at: Date.now(),
-                avatar
-            },
-            attempts: {},
-            progress: {}
+        const response = await fetch('/api/teacher/students', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name, className, note, password })
         });
+        
+        if (!response.ok) throw new Error('Gagal menambahkan siswa');
+        const result = await response.json();
 
         closeStudentModal();
-        showQrModal(token);
+        showQrModal(result.token, result.password);
         fetchClassroomData();
     } catch (err) {
         console.error('Error adding student:', err);
@@ -442,12 +584,18 @@ studentForm.addEventListener('submit', async (event) => {
 // Delete student
 function deleteStudent(token) {
     if (confirm(`Apakah kamu yakin ingin menghapus akun siswa ${token} beserta seluruh data latihannya?`)) {
-        db.ref(`/students/${token}`).remove()
-            .then(() => location.reload())
-            .catch(err => {
-                console.error("Error deleting student:", err);
-                alert("Gagal menghapus siswa.");
-            });
+        fetch(`/api/teacher/students/${token}`, {
+            method: 'DELETE'
+        })
+        .then(response => {
+            if (!response.ok) throw new Error('Gagal menghapus siswa');
+            return response.json();
+        })
+        .then(() => fetchClassroomData())
+        .catch(err => {
+            console.error("Error deleting student:", err);
+            alert("Gagal menghapus siswa.");
+        });
     }
 }
 
@@ -456,14 +604,13 @@ const modal = document.getElementById('qr-modal');
 const modalTokenText = document.getElementById('modal-token-text');
 const modalPasswordText = document.getElementById('modal-password-text');
 
-function showQrModal(token) {
+function showQrModal(token, explicitPassword) {
     modalTokenText.innerText = token;
-    db.ref(`/students/${token}/profile/password`).once('value').then((snapshot) => {
-        const password = snapshot.val();
-        modalPasswordText.innerText = password ? `Password: ${password}` : 'Password belum tersedia';
-    });
+    const studentInfo = globalClassroomData[token] || {};
+    const password = explicitPassword || (studentInfo.profile && studentInfo.profile.password) || '';
+    modalPasswordText.innerText = password ? `Password: ${password}` : 'Password belum tersedia';
     modal.style.display = 'flex';
-    
+
     // Draw QR Code on Canvas using library
     const canvas = document.getElementById('qr-canvas');
     QRCode.toCanvas(canvas, token, {
@@ -478,9 +625,11 @@ document.getElementById('btn-close-modal').addEventListener('click', () => {
     modal.style.display = 'none';
 });
 
-window.onclick = function(event) {
+window.onclick = function (event) {
     if (event.target == modal) modal.style.display = 'none';
     if (event.target == studentModal) closeStudentModal();
+    if (event.target == editStudentModal) closeEditStudentModal();
+    if (event.target == attemptsModal) closeAttemptsModal();
 };
 
 document.getElementById('btn-logout-teacher').addEventListener('click', async () => {
@@ -514,15 +663,15 @@ function jalankanExpertSystem(semuaSiswa, totalAttempts, errorPerPosisi) {
         insightHTML += `<li><strong>Tren:</strong> ${ruleB}</li>`;
 
         // Dimensi C: Kohort Kelas (Bandingkan error siswa vs rata-rata kelas)
-        const rataRataKelas = totalAttempts > 0 ? (errorPerPosisi.reduce((a,b)=>a+b,0) / totalAttempts) : 0;
+        const rataRataKelas = totalAttempts > 0 ? (errorPerPosisi.reduce((a, b) => a + b, 0) / totalAttempts) : 0;
         const errorSiswa = attempts.reduce((acc, curr) => acc + (curr.mismatched_positions ? curr.mismatched_positions.length : 0), 0);
         const errRateSiswa = errorSiswa / attempts.length;
-        
+
         const ruleC = rekomendasiKohort(errRateSiswa, rataRataKelas, posisiSeringSalah);
         insightHTML += `<li><strong>Kohort:</strong> ${ruleC}</li>`;
 
         insightHTML += `</ul>`;
-        
+
         const div = document.createElement('div');
         div.className = 'insight-box';
         div.innerHTML = insightHTML;
@@ -540,13 +689,13 @@ function rekomendasiThreshold(attemptsSiswa, posisi, batas) {
 
 function rekomendasiTren(attemptsSiswa) {
     if (attemptsSiswa.length < 2) return "Data belum cukup untuk melihat tren (minimal 2 percobaan).";
-    
+
     const separuh = Math.floor(attemptsSiswa.length / 2);
     const errRateAwal = errorRate(attemptsSiswa.slice(0, -separuh));
     const errRateAkhir = errorRate(attemptsSiswa.slice(-separuh));
-    
+
     if (errRateAkhir < errRateAwal) return "Menunjukkan tren perbaikan kognitif.";
-    if (errRateAkhir > errRateAwal) return "Perlu perhatian — tren kesalahan memburuk.";
+    if (errRateAkhir > errRateAwal) return "Perlu perhatian, tren kesalahan memburuk.";
     return "Stagnan, belum ada perubahan pemahaman yang signifikan.";
 }
 
@@ -558,9 +707,9 @@ function errorRate(attemptsArray) {
 
 function rekomendasiKohort(errRateSiswa, errRateRataRataKelas, posisi) {
     if (errRateSiswa > errRateRataRataKelas * 1.5) {
-        return `Siswa jauh di atas rata-rata kelas untuk error struktur kalimat — prioritaskan pendekatan individual.`;
+        return `Siswa jauh di atas rata-rata kelas untuk error struktur kalimat, prioritaskan pendekatan individual.`;
     }
-    return `Kesalahan ini umum di kelas — pertimbangkan pengajaran ulang klasikal.`;
+    return `Kesalahan ini umum di kelas, pertimbangkan pengajaran ulang klasikal.`;
 }
 
 

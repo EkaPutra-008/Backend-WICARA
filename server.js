@@ -17,14 +17,14 @@ app.use(express.json());
 
 // Firebase Configuration (Matching client-side configuration)
 const firebaseConfig = {
-  apiKey: process.env.FIREBASE_API_KEY || "AIzaSyCXWGvpoFdIYK1TFWXyMf9UJDpAgPLHmLg",
-  authDomain: process.env.FIREBASE_AUTH_DOMAIN || "wicara-mvp.firebaseapp.com",
-  databaseURL: process.env.FIREBASE_DATABASE_URL || "https://wicara-mvp-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: process.env.FIREBASE_PROJECT_ID || "wicara-mvp",
-  storageBucket: process.env.FIREBASE_STORAGE_BUCKET || "wicara-mvp.firebasestorage.app",
-  messagingSenderId: process.env.FIREBASE_MESSAGING_SENDER_ID || "586201738273",
-  appId: process.env.FIREBASE_APP_ID || "1:586201738273:web:f03bdbea9c03be57230760",
-  measurementId: process.env.FIREBASE_MEASUREMENT_ID || "G-26C6GV70RK"
+  apiKey: process.env.FIREBASE_API_KEY,
+  authDomain: process.env.FIREBASE_AUTH_DOMAIN,
+  databaseURL: process.env.FIREBASE_DATABASE_URL,
+  projectId: process.env.FIREBASE_PROJECT_ID,
+  storageBucket: process.env.FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: process.env.FIREBASE_MESSAGING_SENDER_ID,
+  appId: process.env.FIREBASE_APP_ID,
+  measurementId: process.env.FIREBASE_MEASUREMENT_ID
 };
 
 // Initialize Firebase
@@ -221,7 +221,7 @@ app.post('/api/auth/student-login', async (req, res) => {
     if (expectedPassword && password !== expectedPassword) {
       return res.status(401).json({ detail: 'Password siswa tidak sesuai. Silakan cek kembali.' });
     }
-    
+
     // Update last login
     await update(studentRef, {
       "profile/last_login_at": new Date().toISOString()
@@ -264,16 +264,16 @@ app.post('/api/auth/student-register', async (req, res) => {
     // Generate unique token WCR-XX
     let token = "";
     let isUnique = false;
-    
+
     const studentsRef = ref(db, 'students');
     const snapshot = await get(studentsRef);
     const students = snapshot.val() || {};
 
     while (!isUnique) {
-        token = "WCR-" + Math.floor(10 + Math.random() * 90);
-        if (!students[token]) {
-            isUnique = true;
-        }
+      token = "WCR-" + Math.floor(10 + Math.random() * 90);
+      if (!students[token]) {
+        isUnique = true;
+      }
     }
 
     const emoji = avatar?.emoji || "🦁";
@@ -355,9 +355,9 @@ app.get('/api/progress', authenticateStudent, async (req, res) => {
   try {
     const progressRef = ref(db, `students/${req.studentId}/progress`);
     const snapshot = await get(progressRef);
-    
+
     const progressData = snapshot.val() || {};
-    
+
     // Convert key-value format { "akademik_1": { "status": "completed" } } to flat array
     // match the format: { progress: [ { bilik_id: 'akademik', level_id: 1, status: 'completed' } ] }
     const progressList = [];
@@ -415,12 +415,12 @@ app.post('/api/progress', authenticateStudent, async (req, res) => {
 // Log Student Level Attempt
 app.post('/api/log', authenticateStudent, async (req, res) => {
   try {
-    const { is_correct, mismatched_positions } = req.body;
-    
+    const { is_correct, mismatched_positions, bilik_id, level_id, score, wer, stars } = req.body;
+
     // Get attempts list for this student to determine the attempt number
     const attemptsRef = ref(db, `students/${req.studentId}/attempts`);
     const snapshot = await get(attemptsRef);
-    
+
     let attemptsCount = 0;
     if (snapshot.exists()) {
       attemptsCount = Object.keys(snapshot.val()).length;
@@ -433,7 +433,12 @@ app.post('/api/log', authenticateStudent, async (req, res) => {
       attempt_number: attemptNumber,
       is_correct: !!is_correct,
       mismatched_positions: Array.isArray(mismatched_positions) ? mismatched_positions : [],
-      timestamp: new Date().getTime()
+      timestamp: new Date().getTime(),
+      bilik_id: bilik_id || "",
+      level_id: level_id ? parseInt(level_id, 10) : 0,
+      score: typeof score === 'number' ? score : (is_correct ? 100 : 0),
+      wer: typeof wer === 'number' ? wer : null,
+      stars: typeof stars === 'number' ? stars : (is_correct ? 3 : 0)
     };
 
     await set(newAttemptRef, newAttempt);
@@ -497,7 +502,7 @@ FORMAT JSON:
 }`;
 
     const userPrompt = `Situasi darurat: ${scenario}. Input pengguna: "${user_input}". Ubah menjadi kalimat formal darurat.`;
-    
+
     try {
       const data = await queryGemini(systemPrompt, userPrompt);
       return res.json(data);
@@ -598,6 +603,103 @@ FORMAT JSON:
     }
   } catch (error) {
     return res.status(500).json({ error: error.message });
+  }
+});
+
+// ---------------- TEACHER CRUD API FOR STUDENTS ----------------
+app.get('/api/teacher/students', requireTeacherApi, async (req, res) => {
+  try {
+    const studentsRef = ref(db, 'students');
+    const snapshot = await get(studentsRef);
+    const data = snapshot.val() || {};
+    return res.json(data);
+  } catch (error) {
+    console.error('Error fetching students:', error);
+    return res.status(500).json({ error: 'Gagal mengambil data siswa' });
+  }
+});
+
+app.post('/api/teacher/students', requireTeacherApi, async (req, res) => {
+  try {
+    const { name, className, note, password } = req.body;
+    if (!name || !className || !password) {
+      return res.status(400).json({ error: 'Nama, kelas, dan password wajib diisi' });
+    }
+
+    const studentsRef = ref(db, 'students');
+    const snapshot = await get(studentsRef);
+    const students = snapshot.val() || {};
+
+    let token = "";
+    let isUnique = false;
+    while (!isUnique) {
+      token = "WCR-" + Math.floor(10 + Math.random() * 90);
+      if (!students[token]) {
+        isUnique = true;
+      }
+    }
+
+    const avatarColors = ['#2563EB', '#0F766E', '#7C3AED', '#B45309', '#BE123C', '#4338CA', '#047857'];
+    const suffix = token.replace('WCR-', '').slice(-2);
+    const label = suffix ? `S${suffix}` : 'S';
+    
+    const avatar = {
+      label: label,
+      color: avatarColors[Math.floor(Math.random() * avatarColors.length)]
+    };
+
+    const newStudent = {
+      profile: {
+        name,
+        class_name: className,
+        note: note || "",
+        password,
+        created_at: Date.now(),
+        avatar
+      },
+      attempts: {},
+      progress: {}
+    };
+
+    await set(ref(db, `students/${token}`), newStudent);
+    return res.json({ success: true, token, password });
+  } catch (error) {
+    console.error('Error adding student:', error);
+    return res.status(500).json({ error: 'Gagal menambahkan siswa' });
+  }
+});
+
+app.put('/api/teacher/students/:token', requireTeacherApi, async (req, res) => {
+  try {
+    const { token } = req.params;
+    const { name, className, note, password } = req.body;
+    if (!name || !className || !password) {
+      return res.status(400).json({ error: 'Nama, kelas, dan password wajib diisi' });
+    }
+
+    const profileRef = ref(db, `students/${token}/profile`);
+    await update(profileRef, {
+      name,
+      class_name: className,
+      note: note || "",
+      password,
+      nickname: name
+    });
+    return res.json({ success: true });
+  } catch (error) {
+    console.error('Error updating student:', error);
+    return res.status(500).json({ error: 'Gagal mengubah data siswa' });
+  }
+});
+
+app.delete('/api/teacher/students/:token', requireTeacherApi, async (req, res) => {
+  try {
+    const { token } = req.params;
+    await set(ref(db, `students/${token}`), null);
+    return res.json({ success: true });
+  } catch (error) {
+    console.error('Error deleting student:', error);
+    return res.status(500).json({ error: 'Gagal menghapus siswa' });
   }
 });
 
