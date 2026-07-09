@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Masuk / Daftar Guru - WICARA</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root { --ink:#101828; --muted:#667085; --border:#dfe5ec; --primary:#2563eb; --soft:#eff6ff; --danger:#dc2626; --success:#10b981; }
+    * { box-sizing: border-box; }
+    body { margin:0; min-height:100vh; display:grid; place-items:center; padding:24px; background: radial-gradient(circle at top left, rgba(37,99,235,.13), transparent 34rem), linear-gradient(180deg,#fbfcfe,#f4f6f8); color:var(--ink); font-family:'Inter',sans-serif; }
+    .login-card { width:min(420px,100%); padding:28px; border:1px solid var(--border); border-radius:28px; background:rgba(255,255,255,.92); box-shadow:0 24px 70px rgba(16,24,40,.12); }
+    .brand { display:flex; align-items:center; gap:12px; margin-bottom:26px; }
+    .logo { width:46px; height:46px; object-fit:cover; border-radius:14px; }
+    .brand h1 { margin:0; font:800 22px/1.1 'Plus Jakarta Sans',sans-serif; }
+    .brand p { margin:4px 0 0; color:var(--muted); font-size:12px; font-weight:700; }
+    h2 { margin:0; font:800 26px/1.15 'Plus Jakarta Sans',sans-serif; }
+    .copy { margin:10px 0 24px; color:var(--muted); font-size:14px; line-height:1.55; }
+    label { display:block; margin:14px 0 7px; font-size:13px; font-weight:800; color:#344054; }
+    input { width:100%; min-height:46px; padding:0 14px; border:1px solid var(--border); border-radius:14px; background:#f8fafc; color:var(--ink); font:600 14px 'Inter',sans-serif; outline:none; }
+    input:focus { border-color:var(--primary); box-shadow:0 0 0 4px rgba(37,99,235,.1); background:white; }
+    button { width:100%; min-height:48px; margin-top:22px; border:0; border-radius:15px; background:#101828; color:white; font:800 14px 'Plus Jakarta Sans',sans-serif; cursor:pointer; }
+    button:disabled { opacity:.68; cursor:wait; }
+    .error { display:none; margin-top:14px; padding:11px 12px; border:1px solid #fecaca; border-radius:14px; background:#fef2f2; color:var(--danger); font-size:13px; font-weight:700; }
+    .success-msg { display:none; margin-top:14px; padding:11px 12px; border:1px solid #a7f3d0; border-radius:14px; background:#ecfdf5; color:var(--success); font-size:13px; font-weight:700; }
+    .toggle-text { text-align:center; margin-top:20px; font-size:13px; color:var(--muted); font-weight:500; }
+    .toggle-link { color:var(--primary); font-weight:700; cursor:pointer; text-decoration:none; }
+    .toggle-link:hover { text-decoration:underline; }
+    .hint { margin:16px 0 0; color:var(--muted); font-size:12px; line-height:1.5; text-align:center; }
+    code { padding:2px 5px; border-radius:6px; background:var(--soft); color:#1e3a8a; font-weight:800; }
+  </style>
+</head>
+<body>
+  <main class="login-card">
+    <div class="brand">
+      <img class="logo" src="/logo.png" alt="WICARA Logo">
+      <div>
+        <h1>WICARA</h1>
+        <p>Dashboard Guru</p>
+      </div>
+    </div>
+
+    <!-- LOGIN SECTION -->
+    <div id="login-section">
+      <h2>Masuk sebagai guru</h2>
+      <p class="copy">Gunakan akun guru untuk mengelola token siswa, memantau progres, dan melihat insight kelas.</p>
+      <form id="teacher-login-form">
+        <label for="login-username">Username</label>
+        <input id="login-username" name="username" autocomplete="username" required>
+        
+        <label for="login-password">Password</label>
+        <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+        
+        <button id="login-submit-btn" type="submit">Masuk Dashboard</button>
+        <div class="error" id="login-error-box"></div>
+      </form>
+      <p class="toggle-text">Belum punya akun? <a class="toggle-link" id="go-to-register">Daftar guru baru</a></p>
+    </div>
+
+    <!-- REGISTER SECTION -->
+    <div id="register-section" style="display: none;">
+      <h2>Daftar akun guru</h2>
+      <p class="copy">Buat akun guru baru untuk mengelola kelas dan memantau progres visualisasi kalimat SPOK.</p>
+      <form id="teacher-register-form">
+        <label for="register-username">Username Baru</label>
+        <input id="register-username" name="username" autocomplete="off" placeholder="Minimal 3 karakter" required>
+        
+        <label for="register-password">Password Baru</label>
+        <input id="register-password" name="password" type="password" autocomplete="new-password" placeholder="Minimal 6 karakter" required>
+        
+        <button id="register-submit-btn" type="submit">Buat Akun &amp; Masuk</button>
+        <div class="error" id="register-error-box"></div>
+        <div class="success-msg" id="register-success-box">Akun berhasil dibuat! Mengalihkan...</div>
+      </form>
+      <p class="toggle-text">Sudah punya akun? <a class="toggle-link" id="go-to-login">Masuk di sini</a></p>
+    </div>
+  </main>
+
+  <script>
+    const loginSection = document.getElementById('login-section');
+    const registerSection = document.getElementById('register-section');
+    
+    const goToRegister = document.getElementById('go-to-register');
+    const goToLogin = document.getElementById('go-to-login');
+
+    // Section Toggle
+    goToRegister.addEventListener('click', () => {
+      loginSection.style.display = 'none';
+      registerSection.style.display = 'block';
+    });
+
+    goToLogin.addEventListener('click', () => {
+      registerSection.style.display = 'none';
+      loginSection.style.display = 'block';
+    });
+
+    // LOGIN FORM SUBMIT
+    const loginForm = document.getElementById('teacher-login-form');
+    const loginBtn = document.getElementById('login-submit-btn');
+    const loginError = document.getElementById('login-error-box');
+
+    loginForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      loginError.style.display = 'none';
+      loginBtn.disabled = true;
+      loginBtn.textContent = 'Memeriksa...';
+
+      try {
+        const response = await fetch('/api/auth/teacher-login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            username: loginForm.username.value.trim(),
+            password: loginForm.password.value
+          })
+        });
+        if (response.ok) {
+          window.location.href = '/index.html';
+          return;
+        }
+        const body = await response.json().catch(() => ({}));
+        loginError.textContent = body.detail || 'Login guru gagal.';
+        loginError.style.display = 'block';
+      } catch (error) {
+        loginError.textContent = 'Tidak bisa terhubung ke server.';
+        loginError.style.display = 'block';
+      } finally {
+        loginBtn.disabled = false;
+        loginBtn.textContent = 'Masuk Dashboard';
+      }
+    });
+
+    // REGISTER FORM SUBMIT
+    const registerForm = document.getElementById('teacher-register-form');
+    const registerBtn = document.getElementById('register-submit-btn');
+    const registerError = document.getElementById('register-error-box');
+    const registerSuccess = document.getElementById('register-success-box');
+
+    registerForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      registerError.style.display = 'none';
+      registerSuccess.style.display = 'none';
+      registerBtn.disabled = true;
+      registerBtn.textContent = 'Mendaftarkan...';
+
+      try {
+        const response = await fetch('/api/auth/teacher-register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            username: registerForm.username.value.trim(),
+            password: registerForm.password.value
+          })
+        });
+        if (response.ok) {
+          registerSuccess.style.display = 'block';
+          setTimeout(() => {
+            window.location.href = '/index.html';
+          }, 1000);
+          return;
+        }
+        const body = await response.json().catch(() => ({}));
+        registerError.textContent = body.detail || 'Pendaftaran guru gagal.';
+        registerError.style.display = 'block';
+      } catch (error) {
+        registerError.textContent = 'Tidak bisa terhubung ke server.';
+        registerError.style.display = 'block';
+      } finally {
+        registerBtn.disabled = false;
+        registerBtn.textContent = 'Buat Akun & Masuk';
+      }
+    });
+  </script>
+</body>
+</html>
