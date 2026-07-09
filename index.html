@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WICARA - Web Dashboard Guru</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; background-color: #f4f4f9; }
+        .dashboard-container { display: flex; gap: 20px; flex-wrap: wrap; }
+        .card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); width: 45%; }
+        .insight-box { background: #e0f2fe; padding: 15px; border-left: 5px solid #0284c7; margin-top: 15px; border-radius: 4px; }
+        h2 { color: #333; font-size: 1.2rem; }
+    </style>
+</head>
+<body>
+
+    <h1>Dashboard Evaluasi WICARA - MVP</h1>
+    <div id="status">Mengambil data dari Firebase...</div>
+
+    <div class="dashboard-container" id="dashboard" style="display: none;">
+        <div class="card">
+            <h2>Proporsi Jawaban Percobaan 1 <span id="pie-n-sample" style="font-size: 0.9rem; color: #666;"></span></h2>
+            <canvas id="pieChart"></canvas>
+        </div>
+        <div class="card">
+            <h2>Frekuensi Error per Posisi SPOK <span id="bar-n-sample" style="font-size: 0.9rem; color: #666;"></span></h2>
+            <canvas id="barChart"></canvas>
+        </div>
+
+        <div class="card" style="width: 100%;">
+            <h2>Insight Diagnostik Kelas (Rule-Based AI)</h2>
+            <div id="insight-container">
+                </div>
+        </div>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    
+    <script src="app.js"></script>
+</body>
+</html>

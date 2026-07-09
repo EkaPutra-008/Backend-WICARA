@@ -1,0 +1,9 @@
+{
+  "students": {
+    "WCR-01": { "profile": { "created_at": 1752800000000 }, "attempts": {} },
+    "WCR-02": { "profile": { "created_at": 1752800000000 }, "attempts": {} },
+    "WCR-03": { "profile": { "created_at": 1752800000000 }, "attempts": {} },
+    "WCR-04": { "profile": { "created_at": 1752800000000 }, "attempts": {} },
+    "WCR-05": { "profile": { "created_at": 1752800000000 }, "attempts": {} }
+  }
+}
