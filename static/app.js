@@ -683,7 +683,9 @@ function showQrModal(token, explicitPassword) {
 
     // Draw QR Code on Canvas using library
     const canvas = document.getElementById('qr-canvas');
-    QRCode.toCanvas(canvas, token, {
+    // Encode both token and password as JSON for the mobile scanner
+    const qrPayload = JSON.stringify({ token: token, password: password });
+    QRCode.toCanvas(canvas, qrPayload, {
         width: 180,
         margin: 1
     }, function (error) {
