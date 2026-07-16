@@ -165,6 +165,9 @@ function prosesDataDanRender(studentsData) {
 
     // Jalankan Rule-Based Expert System
     jalankanExpertSystem(semuaSiswa, totalAttempts, errorPerPosisi);
+
+    // Render Class Summary & Recommendations
+    renderClassSummary(totalAttempts, errorPerPosisi);
 }
 
 // 4. Implementasi Grafik (Chart.js)
@@ -914,6 +917,109 @@ function rekomendasiKohort(errRateSiswa, errRateRataRataKelas) {
         status: "class",
         text: "Kesalahan ini umum di kelas, pertimbangkan pengajaran ulang klasikal."
     };
+}
+
+// ==========================================
+// 7. RINGKASAN & REKOMENDASI KELAS (AGREGASI)
+// ==========================================
+function renderClassSummary(totalAttempts, errorPerPosisi) {
+    const card = document.getElementById('class-summary-card');
+    const content = document.getElementById('class-summary-content');
+    const label = document.getElementById('class-summary-label');
+    if (!card || !content) return;
+
+    // Set class label text based on filter
+    if (currentSelectedClass === 'semua') {
+        label.innerText = 'Semua Kelas';
+    } else {
+        label.innerText = `Kelas ${currentSelectedClass}`;
+    }
+
+    if (totalAttempts === 0) {
+        content.innerHTML = `
+            <div style="grid-column: span 2; text-align: center; color: var(--muted); padding: 20px; font-size: 13px;">
+                Belum ada data evaluasi pembelajaran untuk kelas ini.
+            </div>
+        `;
+        card.style.display = 'block';
+        return;
+    }
+
+    // 1. Cari unsur paling sering salah & paling dikuasai
+    let maxIdx = 0;
+    let minIdx = 0;
+    let maxVal = errorPerPosisi[0];
+    let minVal = errorPerPosisi[0];
+
+    for (let i = 1; i < 5; i++) {
+        if (errorPerPosisi[i] > maxVal) {
+            maxVal = errorPerPosisi[i];
+            maxIdx = i;
+        }
+        if (errorPerPosisi[i] < minVal) {
+            minVal = errorPerPosisi[i];
+            minIdx = i;
+        }
+    }
+
+    const mostErrorRole = namaRole(maxIdx);
+    const mostMasteredRole = namaRole(minIdx);
+
+    // Calculate total errors
+    const totalErrors = errorPerPosisi.reduce((a, b) => a + b, 0);
+    const avgErrorsPerAttempt = totalErrors / totalAttempts;
+
+    // 2. Generate class-wide recommendation text
+    let recommendationTitle = 'Rekomendasi Strategi Kelas';
+    let recommendationText = '';
+    let recIcon = `
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="16" x2="12" y2="12"></line>
+            <line x1="12" y1="8" x2="12.01" y2="8"></line>
+        </svg>
+    `;
+
+    if (maxVal === 0) {
+        recommendationText = "Luar biasa! Tidak ada kesalahan yang tercatat di kelas ini. Pemahaman seluruh murid terhadap struktur kalimat SPOK telah sempurna.";
+    } else if (avgErrorsPerAttempt > 1.5) {
+        recommendationText = `Tingkat kesalahan rata-rata kelas cukup tinggi, terutama pada bagian <strong>${mostErrorRole}</strong> (${maxVal} kesalahan). Disarankan untuk mengadakan <strong>penjelasan ulang klasikal (sekelas)</strong> dengan menekankan posisi ${mostErrorRole} dalam kalimat menggunakan alat peraga visual sebelum melanjutkan ke level berikutnya.`;
+    } else if (maxVal > totalErrors * 0.5) {
+        recommendationText = `Kesalahan kelas ini sangat terpusat pada bagian <strong>${mostErrorRole}</strong>. Direkomendasikan untuk memberikan <strong>latihan fokus mandiri</strong> khusus untuk struktur kalimat yang melibatkan unsur ${mostErrorRole} agar pemahaman murid menjadi lebih seimbang.`;
+    } else if (avgErrorsPerAttempt <= 0.4) {
+        recommendationText = `Secara umum, tingkat pemahaman kelas ini sudah sangat baik (rata-rata kesalahan di bawah 0.4 per pengerjaan). Guru dapat mengarahkan siswa untuk <strong>belajar mandiri</strong> pada Bilik Profesional atau level yang lebih tinggi tanpa perlu pendampingan intensif.`;
+    } else {
+        recommendationText = `Tingkat kesalahan kelas tergolong sedang. Berikan tugas <strong>diskusi kelompok kecil (peer learning)</strong> agar murid yang sudah paham dapat membantu menjelaskan fungsi unsur <strong>${mostErrorRole}</strong> kepada teman sekelompoknya.`;
+    }
+
+    content.innerHTML = `
+        <div class="summary-metric-card">
+            <div class="summary-metric-title">Metrik Evaluasi Kalimat</div>
+            <div class="summary-metric-row">
+                <span class="summary-metric-label">Unsur Paling Banyak Salah:</span>
+                <span class="summary-metric-value danger">${escapeHtml(mostErrorRole)} (${maxVal}x)</span>
+            </div>
+            <div class="summary-metric-row">
+                <span class="summary-metric-label">Unsur Paling Dikuasai:</span>
+                <span class="summary-metric-value success">${escapeHtml(mostMasteredRole)} (${minVal}x)</span>
+            </div>
+            <div class="summary-metric-row">
+                <span class="summary-metric-label">Rata-rata Kesalahan / Percobaan:</span>
+                <span class="summary-metric-value" style="background-color: #f1f5f9; color: #475569; font-weight:700;">${avgErrorsPerAttempt.toFixed(2)}</span>
+            </div>
+        </div>
+        <div class="class-recommendation-box">
+            <div class="class-recommendation-title">
+                ${recIcon}
+                <span>${escapeHtml(recommendationTitle)}</span>
+            </div>
+            <div class="class-recommendation-text">
+                ${recommendationText}
+            </div>
+        </div>
+    `;
+
+    card.style.display = 'block';
 }
 
 

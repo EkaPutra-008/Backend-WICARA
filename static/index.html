@@ -844,6 +844,94 @@
             font-weight: 800;
         }
 
+        /* Class Summary & Recommendations Card Styles */
+        .class-summary-content {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 20px;
+            margin-top: 14px;
+        }
+
+        .summary-metric-card {
+            padding: 16px;
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            background: var(--panel-soft);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .summary-metric-title {
+            color: var(--primary-ink);
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-size: 14px;
+            font-weight: 800;
+            margin-bottom: 4px;
+        }
+
+        .summary-metric-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 13px;
+        }
+
+        .summary-metric-label {
+            color: var(--muted);
+            font-weight: 600;
+        }
+
+        .summary-metric-value {
+            font-weight: 800;
+            padding: 4px 8px;
+            border-radius: 6px;
+        }
+
+        .summary-metric-value.danger {
+            background-color: var(--danger-soft);
+            color: var(--danger);
+        }
+
+        .summary-metric-value.success {
+            background-color: var(--success-soft);
+            color: var(--success);
+        }
+
+        .class-recommendation-box {
+            padding: 18px;
+            border: 1px solid #e9d5ff;
+            border-left: 5px solid #6C4FD3;
+            border-radius: 16px;
+            background: #f5f3ff;
+            color: var(--ink);
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .class-recommendation-title {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-size: 14px;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #6C4FD3;
+        }
+
+        .class-recommendation-text {
+            font-size: 13px;
+            line-height: 1.5;
+            color: var(--ink);
+        }
+
+        @media (max-width: 768px) {
+            .class-summary-content {
+                grid-template-columns: 1fr;
+            }
+        }
+
         @media (max-width: 900px) {
             .hero-panel,
             .dashboard-grid { grid-template-columns: 1fr; }
@@ -922,6 +1010,13 @@
                         <button class="btn" id="btn-add-student">Tambah Siswa</button>
                     </div>
                     <div class="student-grid" id="student-grid"></div>
+                </div>
+
+                <div class="card card-full" id="class-summary-card" style="display: none;">
+                    <h2>Ringkasan &amp; Rekomendasi Kelas <span class="summary-badge" id="class-summary-label">Semua Kelas</span></h2>
+                    <div class="class-summary-content" id="class-summary-content">
+                        <!-- Dynamic Class Summary -->
+                    </div>
                 </div>
 
                 <div class="card card-full">
@@ -1042,6 +1137,6 @@
         </div>
     </div>
 
-    <script src="app.js?v=1.0.6"></script>
+    <script src="app.js?v=1.0.8"></script>
 </body>
 </html>
