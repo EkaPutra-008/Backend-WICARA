@@ -1,11 +1,79 @@
 // Cache for classroom data loaded from the secure server API
 let globalClassroomData = {};
+let currentSelectedClass = 'semua';
 
 // 2. Fungsi Helper untuk Nama Posisi (SPOK)
 function namaRole(index) {
     const roles = ["Subjek", "Predikat", "Objek", "Keterangan 1", "Keterangan 2"];
     return roles[index] || "Tidak diketahui";
 }
+
+// Fungsi Helper untuk Filter Kelas
+function populateClassFilter(studentsData) {
+    const select = document.getElementById('class-select');
+    if (!select) return;
+
+    // Ambil kelas unik dari profil siswa
+    const classes = new Set();
+    Object.values(studentsData).forEach(info => {
+        const profile = info.profile || {};
+        const className = (profile.class_name || profile.className || '').trim();
+        if (className) {
+            classes.add(className);
+        }
+    });
+
+    // Urutkan kelas secara alfabetis
+    const sortedClasses = Array.from(classes).sort();
+
+    // Reset dropdown dengan opsi default
+    select.innerHTML = '<option value="semua">Semua Kelas</option>';
+    sortedClasses.forEach(cls => {
+        const opt = document.createElement('option');
+        opt.value = cls;
+        opt.innerText = `Kelas ${cls}`;
+        select.appendChild(opt);
+    });
+
+    // Pertahankan pilihan jika masih ada
+    if (classes.has(currentSelectedClass)) {
+        select.value = currentSelectedClass;
+    } else {
+        currentSelectedClass = 'semua';
+        select.value = 'semua';
+    }
+}
+
+function jalankanFilter() {
+    if (currentSelectedClass === 'semua') {
+        prosesDataDanRender(globalClassroomData);
+        document.getElementById('class-summary-badge').innerText = `Total: ${Object.keys(globalClassroomData).length} Murid`;
+        return;
+    }
+
+    const filteredData = {};
+    Object.entries(globalClassroomData).forEach(([token, info]) => {
+        const profile = info.profile || {};
+        const className = (profile.class_name || profile.className || '').trim();
+        if (className.toUpperCase() === currentSelectedClass.toUpperCase()) {
+            filteredData[token] = info;
+        }
+    });
+
+    prosesDataDanRender(filteredData);
+    document.getElementById('class-summary-badge').innerText = `Total: ${Object.keys(filteredData).length} Murid`;
+}
+
+// Event listener untuk dropdown filter
+document.addEventListener('DOMContentLoaded', () => {
+    const select = document.getElementById('class-select');
+    if (select) {
+        select.addEventListener('change', (e) => {
+            currentSelectedClass = e.target.value;
+            jalankanFilter();
+        });
+    }
+});
 
 // 3. Tarik Data Sekali (One-Time Read) untuk Dashboard & Management
 function fetchClassroomData() {
@@ -18,9 +86,11 @@ function fetchClassroomData() {
             globalClassroomData = data;
             
             document.getElementById('status').style.display = 'none';
+            document.getElementById('filter-bar-container').style.display = 'block';
             document.getElementById('dashboard').style.display = 'grid';
             
-            prosesDataDanRender(data);
+            populateClassFilter(data);
+            jalankanFilter();
         })
         .catch(error => {
             console.error("API Error:", error);
@@ -151,7 +221,7 @@ function renderBarChart(errorData) {
             datasets: [{
                 label: 'Jumlah Kesalahan Posisi',
                 data: errorData,
-                backgroundColor: '#3b82f6',
+                backgroundColor: '#4C5FD7',
                 borderRadius: 8,
                 borderSkipped: false,
                 barThickness: 24
@@ -651,26 +721,117 @@ function jalankanExpertSystem(semuaSiswa, totalAttempts, errorPerPosisi) {
 
     semuaSiswa.forEach(siswa => {
         const attempts = siswa.attempts;
-        let insightHTML = `<strong>Siswa ${siswa.uid}</strong><ul>`;
+        
+        // Cari unsur kalimat (SPOK) yang paling sering salah untuk siswa ini
+        const counts = [0, 0, 0, 0, 0];
+        attempts.forEach(a => {
+            if (a.mismatched_positions && Array.isArray(a.mismatched_positions)) {
+                a.mismatched_positions.forEach(pos => {
+                    if (pos >= 0 && pos < 5) counts[pos]++;
+                });
+            }
+        });
+        
+        let posisiSeringSalah = 0;
+        let maxErrors = 0;
+        for (let i = 0; i < 5; i++) {
+            if (counts[i] > maxErrors) {
+                maxErrors = counts[i];
+                posisiSeringSalah = i;
+            }
+        }
 
-        // Dimensi A: Threshold Individual (Misal batas error = 2)
-        const posisiSeringSalah = 1; // Contoh: Predikat
+        // Dimensi A: Kebutuhan Belajar (menggantikan Threshold)
         const ruleA = rekomendasiThreshold(attempts, posisiSeringSalah, 2);
-        if (ruleA) insightHTML += `<li><strong>Threshold:</strong> ${ruleA}</li>`;
 
-        // Dimensi B: Tren Waktu
+        // Dimensi B: Perkembangan Belajar (menggantikan Tren)
         const ruleB = rekomendasiTren(attempts);
-        insightHTML += `<li><strong>Tren:</strong> ${ruleB}</li>`;
 
-        // Dimensi C: Kohort Kelas (Bandingkan error siswa vs rata-rata kelas)
+        // Dimensi C: Saran Pendampingan (menggantikan Kohort)
         const rataRataKelas = totalAttempts > 0 ? (errorPerPosisi.reduce((a, b) => a + b, 0) / totalAttempts) : 0;
         const errorSiswa = attempts.reduce((acc, curr) => acc + (curr.mismatched_positions ? curr.mismatched_positions.length : 0), 0);
         const errRateSiswa = errorSiswa / attempts.length;
+        const ruleC = rekomendasiKohort(errRateSiswa, rataRataKelas);
 
-        const ruleC = rekomendasiKohort(errRateSiswa, rataRataKelas, posisiSeringSalah);
-        insightHTML += `<li><strong>Kohort:</strong> ${ruleC}</li>`;
+        // SVG Icons untuk setiap baris
+        const pinIcon = `
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#4C5FD7" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                <circle cx="12" cy="10" r="3"></circle>
+            </svg>
+        `;
+        
+        let trendIcon = '';
+        if (ruleB.status === 'improve') {
+            trendIcon = `
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline>
+                    <polyline points="17 6 23 6 23 12"></polyline>
+                </svg>
+            `;
+        } else if (ruleB.status === 'decline') {
+            trendIcon = `
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="23 18 13.5 8.5 8.5 13.5 1 6"></polyline>
+                    <polyline points="17 18 23 18 23 12"></polyline>
+                </svg>
+            `;
+        } else {
+            trendIcon = `
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                    <polyline points="12 5 19 12 12 19"></polyline>
+                </svg>
+            `;
+        }
 
-        insightHTML += `</ul>`;
+        let cohortIcon = '';
+        if (ruleC.status === 'individual') {
+            cohortIcon = `
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#6C4FD3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                    <circle cx="12" cy="7" r="4"></circle>
+                </svg>
+            `;
+        } else {
+            cohortIcon = `
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#6C4FD3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                    <circle cx="9" cy="7" r="4"></circle>
+                    <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                </svg>
+            `;
+        }
+
+        let insightHTML = `
+            <div class="insight-student-name">Siswa ${escapeHtml(siswa.uid)}</div>
+            <div class="insight-rows">
+        `;
+
+        if (ruleA) {
+            insightHTML += `
+                <div class="insight-row">
+                    <span class="insight-row-icon">${pinIcon}</span>
+                    <span class="insight-row-label">Kebutuhan Belajar:</span>
+                    <span class="insight-row-value">${escapeHtml(ruleA)}</span>
+                </div>
+            `;
+        }
+
+        insightHTML += `
+                <div class="insight-row">
+                    <span class="insight-row-icon">${trendIcon}</span>
+                    <span class="insight-row-label">Perkembangan Belajar:</span>
+                    <span class="insight-row-value">${escapeHtml(ruleB.text)}</span>
+                </div>
+                <div class="insight-row">
+                    <span class="insight-row-icon">${cohortIcon}</span>
+                    <span class="insight-row-label">Saran Pendampingan:</span>
+                    <span class="insight-row-value">${escapeHtml(ruleC.text)}</span>
+                </div>
+            </div>
+        `;
 
         const div = document.createElement('div');
         div.className = 'insight-box';
@@ -682,21 +843,55 @@ function jalankanExpertSystem(semuaSiswa, totalAttempts, errorPerPosisi) {
 function rekomendasiThreshold(attemptsSiswa, posisi, batas) {
     const errorCount = attemptsSiswa.filter(a => a.mismatched_positions && a.mismatched_positions.includes(posisi)).length;
     if (errorCount > batas) {
-        return `Siswa membutuhkan pengayaan materi visual terkait posisi ${namaRole(posisi)}.`;
+        switch(posisi) {
+            case 0:
+                return "Siswa membutuhkan bimbingan intensif dalam mengidentifikasi subjek kalimat.";
+            case 1:
+                return "Siswa membutuhkan pengayaan materi visual terkait posisi Predikat.";
+            case 2:
+                return "Siswa membutuhkan pendampingan khusus untuk mengenali Objek dalam kalimat.";
+            case 3:
+            case 4:
+                return "Siswa kesulitan menempatkan Keterangan, berikan contoh variasi struktur kalimat.";
+            default:
+                return "Siswa membutuhkan bimbingan tambahan dalam menyusun struktur kalimat.";
+        }
+    }
+    // Jika ada error tapi di bawah batas
+    if (errorCount > 0) {
+        return `Siswa perlu latihan berkala terutama pada bagian unsur ${namaRole(posisi)}.`;
     }
     return null;
 }
 
 function rekomendasiTren(attemptsSiswa) {
-    if (attemptsSiswa.length < 2) return "Data belum cukup untuk melihat tren (minimal 2 percobaan).";
+    if (attemptsSiswa.length < 2) {
+        return {
+            status: "stagnant",
+            text: "Data belum cukup untuk melihat perkembangan (minimal 2 percobaan)."
+        };
+    }
 
     const separuh = Math.floor(attemptsSiswa.length / 2);
     const errRateAwal = errorRate(attemptsSiswa.slice(0, -separuh));
     const errRateAkhir = errorRate(attemptsSiswa.slice(-separuh));
 
-    if (errRateAkhir < errRateAwal) return "Menunjukkan tren perbaikan kognitif.";
-    if (errRateAkhir > errRateAwal) return "Perlu perhatian, tren kesalahan memburuk.";
-    return "Stagnan, belum ada perubahan pemahaman yang signifikan.";
+    if (errRateAkhir < errRateAwal) {
+        return {
+            status: "improve",
+            text: "Membaik, mulai menunjukkan pemahaman dasar."
+        };
+    }
+    if (errRateAkhir > errRateAwal) {
+        return {
+            status: "decline",
+            text: "Perlu perhatian, tren kesalahan memburuk."
+        };
+    }
+    return {
+        status: "stagnant",
+        text: "Stagnan, belum ada perubahan pemahaman yang signifikan."
+    };
 }
 
 function errorRate(attemptsArray) {
@@ -705,11 +900,18 @@ function errorRate(attemptsArray) {
     return salah / attemptsArray.length;
 }
 
-function rekomendasiKohort(errRateSiswa, errRateRataRataKelas, posisi) {
-    if (errRateSiswa > errRateRataRataKelas * 1.5) {
-        return `Siswa jauh di atas rata-rata kelas untuk error struktur kalimat, prioritaskan pendekatan individual.`;
+function rekomendasiKohort(errRateSiswa, errRateRataRataKelas) {
+    // Jika tingkat kesalahan siswa lebih tinggi dibanding rata-rata kelas
+    if (errRateSiswa > errRateRataRataKelas * 1.2) {
+        return {
+            status: "individual",
+            text: "Kesalahan individual, butuh pendekatan personal 1-on-1."
+        };
     }
-    return `Kesalahan ini umum di kelas, pertimbangkan pengajaran ulang klasikal.`;
+    return {
+        status: "class",
+        text: "Kesalahan ini umum di kelas, pertimbangkan pengajaran ulang klasikal."
+    };
 }
 
 
