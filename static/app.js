@@ -122,6 +122,7 @@ function prosesDataDanRender(studentsData) {
     let percobaanPertamaBenar = 0;
     let percobaanPertamaSalah = 0;
     let errorPerPosisi = [0, 0, 0, 0, 0]; // Index 0-4
+    let errorsPerBilik = { akademik: 0, profesional: 0, lainnya: 0 };
 
     let semuaSiswa = [];
 
@@ -141,11 +142,21 @@ function prosesDataDanRender(studentsData) {
                 else percobaanPertamaSalah++;
             }
 
-            // Evaluasi untuk Grafik Bar (Posisi Mismatched)
+            // Evaluasi untuk Grafik Bar (Posisi Mismatched) & Penghitungan per Bilik
             attemptsArr.forEach(attempt => {
+                const bilik = attempt.bilik_id ? attempt.bilik_id.toLowerCase() : '';
                 if (attempt.mismatched_positions && Array.isArray(attempt.mismatched_positions)) {
                     attempt.mismatched_positions.forEach(pos => {
-                        if (pos >= 0 && pos < 5) errorPerPosisi[pos]++;
+                        if (pos >= 0 && pos < 5) {
+                            errorPerPosisi[pos]++;
+                            if (bilik === 'akademik') {
+                                errorsPerBilik.akademik++;
+                            } else if (bilik === 'profesional') {
+                                errorsPerBilik.profesional++;
+                            } else {
+                                errorsPerBilik.lainnya++;
+                            }
+                        }
                     });
                 }
             });
@@ -167,7 +178,7 @@ function prosesDataDanRender(studentsData) {
     jalankanExpertSystem(semuaSiswa, totalAttempts, errorPerPosisi);
 
     // Render Class Summary & Recommendations
-    renderClassSummary(totalAttempts, errorPerPosisi);
+    renderClassSummary(totalAttempts, errorPerPosisi, errorsPerBilik);
 }
 
 // 4. Implementasi Grafik (Chart.js)
@@ -922,7 +933,7 @@ function rekomendasiKohort(errRateSiswa, errRateRataRataKelas) {
 // ==========================================
 // 7. RINGKASAN & REKOMENDASI KELAS (AGREGASI)
 // ==========================================
-function renderClassSummary(totalAttempts, errorPerPosisi) {
+function renderClassSummary(totalAttempts, errorPerPosisi, errorsPerBilik) {
     const card = document.getElementById('class-summary-card');
     const content = document.getElementById('class-summary-content');
     const label = document.getElementById('class-summary-label');
@@ -969,6 +980,27 @@ function renderClassSummary(totalAttempts, errorPerPosisi) {
     const totalErrors = errorPerPosisi.reduce((a, b) => a + b, 0);
     const avgErrorsPerAttempt = totalErrors / totalAttempts;
 
+    // Grammatical case detailed descriptions
+    const caseDescriptions = {
+        0: "Murid sering kesulitan mengidentifikasi <strong>pelaku utama (Subjek)</strong> yang melakukan tindakan dalam struktur kalimat formal.",
+        1: "Murid sering kesulitan mengidentifikasi <strong>kata kerja utama atau tindakan (Predikat)</strong> yang sedang berlangsung dalam kalimat.",
+        2: "Murid sering kesulitan menentukan <strong>penerima aksi (Objek)</strong> yang menjadi sasaran langsung dari tindakan subjek.",
+        3: "Murid sering keliru menempatkan atau membedakan <strong>Keterangan pertama</strong> (seperti keterangan waktu atau tempat).",
+        4: "Murid sering keliru menempatkan atau membedakan <strong>Keterangan kedua</strong> (keterangan tambahan/pelengkap)."
+    };
+
+    // Determine the most challenging Bilik topic
+    let bilikInfoText = "";
+    if (totalErrors > 0 && errorsPerBilik) {
+        if (errorsPerBilik.akademik > errorsPerBilik.profesional && errorsPerBilik.akademik > 0) {
+            bilikInfoText = ` Kasus kesalahan paling menonjol ditemukan pada topik <strong>Bilik Sekolah (Akademik)</strong> dengan total ${errorsPerBilik.akademik} kesalahan.`;
+        } else if (errorsPerBilik.profesional > errorsPerBilik.akademik && errorsPerBilik.profesional > 0) {
+            bilikInfoText = ` Kasus kesalahan paling menonjol ditemukan pada topik <strong>Bilik Profesional (Persiapan Karir)</strong> dengan total ${errorsPerBilik.profesional} kesalahan.`;
+        } else if (errorsPerBilik.akademik > 0 || errorsPerBilik.profesional > 0) {
+            bilikInfoText = ` Kasus kesalahan tersebar merata di antara topik Bilik Sekolah dan Bilik Profesional.`;
+        }
+    }
+
     // 2. Generate class-wide recommendation text
     let recommendationTitle = 'Rekomendasi Strategi Kelas';
     let recommendationText = '';
@@ -982,14 +1014,18 @@ function renderClassSummary(totalAttempts, errorPerPosisi) {
 
     if (maxVal === 0) {
         recommendationText = "Luar biasa! Tidak ada kesalahan yang tercatat di kelas ini. Pemahaman seluruh murid terhadap struktur kalimat SPOK telah sempurna.";
-    } else if (avgErrorsPerAttempt > 1.5) {
-        recommendationText = `Tingkat kesalahan rata-rata kelas cukup tinggi, terutama pada bagian <strong>${mostErrorRole}</strong> (${maxVal} kesalahan). Disarankan untuk mengadakan <strong>penjelasan ulang klasikal (sekelas)</strong> dengan menekankan posisi ${mostErrorRole} dalam kalimat menggunakan alat peraga visual sebelum melanjutkan ke level berikutnya.`;
-    } else if (maxVal > totalErrors * 0.5) {
-        recommendationText = `Kesalahan kelas ini sangat terpusat pada bagian <strong>${mostErrorRole}</strong>. Direkomendasikan untuk memberikan <strong>latihan fokus mandiri</strong> khusus untuk struktur kalimat yang melibatkan unsur ${mostErrorRole} agar pemahaman murid menjadi lebih seimbang.`;
-    } else if (avgErrorsPerAttempt <= 0.4) {
-        recommendationText = `Secara umum, tingkat pemahaman kelas ini sudah sangat baik (rata-rata kesalahan di bawah 0.4 per pengerjaan). Guru dapat mengarahkan siswa untuk <strong>belajar mandiri</strong> pada Bilik Profesional atau level yang lebih tinggi tanpa perlu pendampingan intensif.`;
     } else {
-        recommendationText = `Tingkat kesalahan kelas tergolong sedang. Berikan tugas <strong>diskusi kelompok kecil (peer learning)</strong> agar murid yang sudah paham dapat membantu menjelaskan fungsi unsur <strong>${mostErrorRole}</strong> kepada teman sekelompoknya.`;
+        const grammaticalCaseDesc = caseDescriptions[maxIdx] || "";
+        
+        if (avgErrorsPerAttempt > 1.5) {
+            recommendationText = `Tingkat kesalahan rata-rata kelas cukup tinggi pada bagian <strong>${mostErrorRole}</strong> (${maxVal}x). ${grammaticalCaseDesc}${bilikInfoText} Disarankan mengadakan <strong>penjelasan ulang klasikal (sekelas)</strong> untuk memantapkan konsep unsur ini sebelum beralih ke materi selanjutnya.`;
+        } else if (maxVal > totalErrors * 0.5) {
+            recommendationText = `Kesalahan kelas ini sangat terpusat pada bagian <strong>${mostErrorRole}</strong> (${maxVal}x). ${grammaticalCaseDesc}${bilikInfoText} Direkomendasikan memberikan <strong>latihan fokus mandiri</strong> khusus bertema ${mostErrorRole}.`;
+        } else if (avgErrorsPerAttempt <= 0.4) {
+            recommendationText = `Secara umum pemahaman struktur kalimat kelas sudah sangat baik (kesalahan rata-rata di bawah 0.4 per pengerjaan).${bilikInfoText} Murid dapat diarahkan untuk **latihan mandiri** pada Bilik Profesional atau level yang lebih tinggi.`;
+        } else {
+            recommendationText = `Tingkat kesalahan kelas tergolong sedang, dengan kendala utama pada penentuan <strong>${mostErrorRole}</strong> (${maxVal}x). ${grammaticalCaseDesc}${bilikInfoText} Berikan tugas **diskusi kelompok kecil (peer learning)** agar murid saling mengoreksi posisi unsur ini.`;
+        }
     }
 
     content.innerHTML = `
